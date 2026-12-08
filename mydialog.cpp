@@ -16,9 +16,8 @@ MyDialog::MyDialog(QWidget *parent)
     valeur = new QLabel(tr("Code barre :"), this);
 
     codebarre = new QLineEdit(this);
-    intValidator = new QIntValidator(0, 999999999, this);
-
-    codebarre->setValidator(intValidator);
+    intValidator = nullptr;
+    codebarre->setValidator(nullptr);
 
     generateurCodeBarre = new GenerateurCodeBarre(this);
 

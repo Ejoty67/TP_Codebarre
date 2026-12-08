@@ -31,7 +31,6 @@ void GenerateurCodeBarre::paintEvent(QPaintEvent *e)
         return;
 
     QRect zone = rect().adjusted(10, 10, -10, -10);
-
     dessinerCode39(painter, m_codebarre, zone);
 }
 
@@ -41,69 +40,85 @@ void GenerateurCodeBarre::dessiner(const QString &codebarre)
     update();
 }
 
+
+
 void GenerateurCodeBarre::dessinerCode39(
     QPainter &painter,
     const QString &codebarre,
     const QRect &zone)
 {
-    // Encodage Code 39
-    static const QMap<QChar, QString> codes = {
-        {'0', "nnnwwnwnn"}, {'1', "wnnwnnnnw"},
-        {'2', "nnwwnnnnw"}, {'3', "wnwwnnnnn"},
-        {'4', "nnnwwnnnw"}, {'5', "wnnwwnnnn"},
-        {'6', "nnwwwnnnn"}, {'7', "nnnwnnwnw"},
-        {'8', "wnnwnnwnn"}, {'9', "nnwwnnwnn"},
-        {'*', "nwnnwnwnn"}
+    int tableSymboles[44] =
+        {
+            0x034, 0x121, 0x061, 0x160, 0x031, 0x130, 0x070,
+            0x025, 0x124, 0x064, 0x109, 0x049, 0x148, 0x019,
+            0x118, 0x058, 0x00d, 0x10c, 0x04c, 0x01c, 0x103,
+            0x043, 0x142, 0x013, 0x112, 0x052, 0x007, 0x106,
+            0x046, 0x016, 0x181, 0x0c1, 0x1c0, 0x091, 0x190,
+            0x0d0, 0x085, 0x184, 0x0c4, 0x094, 0x0a8, 0x0a2,
+            0x08a, 0x02a
     };
 
-    QString contenu = "*" + codebarre + "*";
+    // Les 44 caractères du Code 39
+    QString alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%*";
 
-    int total = 0;
+    // Début et fin du code-barres
+    //QString contenu = "*" + codebarre.toUpper() + "*";
+    QString contenu = codebarre.toUpper();
 
+    // Vérification des caractères
     for (QChar c : contenu)
     {
-        if (!codes.contains(c))
+        if (!alphabet.contains(c))
             return;
-
-        const QString pattern = codes.value(c);
-
-        for (QChar p : pattern)
-            total += (p == 'w') ? 3 : 1;
-
-        total += 1; // espace entre caractères
     }
 
-    int largeur = zone.width();
-    int hauteur = zone.height();
+    // Calcul de la largeur totale en unités
+    int nbCaracteres = contenu.size();
 
-    double unite = largeur / double(total);
+    int largeurTotale = nbCaracteres * 15 + nbCaracteres - 1;
 
-    int x = zone.left();
+    // Largeur d'une unité élémentaire
+    double unite = double(zone.width()) / largeurTotale;
+
+    double x = zone.left();
 
     painter.setPen(Qt::NoPen);
     painter.setBrush(Qt::black);
 
+    // Dessin de chaque caractère
     for (QChar c : contenu)
     {
-        QString pattern = codes.value(c);
+        int index = alphabet.indexOf(c);
 
-        for (int i = 0; i < pattern.size(); ++i)
+        int symbole = tableSymboles[index];
+
+        // Lecture des 9 bits de gauche à droite
+        for (int i = 0; i < 9; i++)
         {
-            int largeurBarre =
-                (pattern[i] == 'w')
-                    ? qRound(unite * 3)
-                    : qRound(unite);
+            int bit = (symbole >> (8 - i)) & 1;
 
+            // Bit 1 : élément large
+            // Bit 0 : élément étroit
+            double largeur = bit ? unite * 3 : unite;
+
+            // Bits pairs : barres noires
+            // Bits impairs : espaces blancs
             if (i % 2 == 0)
-                painter.drawRect(x, zone.top(),
-                                 largeurBarre, hauteur);
+            {
+                painter.drawRect(
+                    QRectF(x, zone.top(), largeur, zone.height())
+                    );
+            }
 
-            x += largeurBarre;
+            x += largeur;
         }
 
-        x += qRound(unite);
+        // Espace blanc entre deux caractères
+        x += unite;
     }
 }
+
+
 
 void GenerateurCodeBarre::imprimer(const QString &codebarre)
 {
